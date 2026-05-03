@@ -5,8 +5,27 @@ import '../providers/library_provider.dart';
 import '../widgets/book_card.dart';
 import 'reader_screen.dart';
 
-class LibraryScreen extends StatelessWidget {
+class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
+
+  @override
+  State<LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends State<LibraryScreen> {
+  late TextEditingController _searchController;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,27 +48,94 @@ class LibraryScreen extends StatelessWidget {
             ),
         ],
       ),
-      body: provider.books.isEmpty
-          ? _buildEmptyState(context, provider)
-          : GridView.builder(
-              padding: const EdgeInsets.all(16),
-              gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: 0.62,
-                crossAxisSpacing: 14,
-                mainAxisSpacing: 14,
+      body: Column(
+        children: [
+          // Search Bar
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) =>
+                  provider.setSearchQuery(value),
+              decoration: InputDecoration(
+                hintText: 'ابحث عن كتاب...',
+                hintStyle: const TextStyle(color: Colors.white38),
+                prefixIcon: const Icon(Icons.search,
+                    color: Colors.white54),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear,
+                            color: Colors.white54),
+                        onPressed: () {
+                          _searchController.clear();
+                          provider.setSearchQuery('');
+                        },
+                      )
+                    : null,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                      color: Colors.white24),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                      color: Colors.white24),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                      color: Color(0xFF7B68EE)),
+                ),
               ),
-              itemCount: provider.books.length,
-              itemBuilder: (ctx, index) {
-                final Book book = provider.books[index];
-                return BookCard(
-                  book: book,
-                  onTap: () => _openBook(context, book),
-                  onDelete: () => provider.removeBook(book.id),
-                );
-              },
             ),
+          ),
+          // Sort Options
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                _buildSortButton('الأحدث', 'recent', provider),
+                const SizedBox(width: 8),
+                _buildSortButton('الاسم', 'title', provider),
+                const SizedBox(width: 8),
+                _buildSortButton('التقدم', 'progress', provider),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Books Grid
+          Expanded(
+            child: provider.books.isEmpty
+                ? _buildEmptyState(context, provider)
+                : GridView.builder(
+                    padding: const EdgeInsets.all(16),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      childAspectRatio: 0.62,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 14,
+                    ),
+                    itemCount: provider.books.length,
+                    itemBuilder: (ctx, index) {
+                      final Book book = provider.books[index];
+                      final isFav = provider.isFavorite(book.id);
+                      return BookCard(
+                        book: book,
+                        isFavorite: isFav,
+                        onTap: () => _openBook(context, book),
+                        onDelete: () =>
+                            provider.removeBook(book.id),
+                        onFavorite: () =>
+                            provider.toggleFavorite(book.id),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: provider.isLoading
             ? null
@@ -64,6 +150,28 @@ class LibraryScreen extends StatelessWidget {
             : const Icon(Icons.add),
         label: Text(
             provider.isLoading ? 'جاري الاستيراد...' : 'إضافة كتاب'),
+      ),
+    );
+  }
+
+  Widget _buildSortButton(String label, String value, LibraryProvider provider) {
+    final isActive = provider.sortBy == value;
+    return OutlinedButton(
+      onPressed: () => provider.setSortBy(value),
+      style: OutlinedButton.styleFrom(
+        side: BorderSide(
+          color: isActive
+              ? const Color(0xFF7B68EE)
+              : Colors.white24,
+        ),
+        backgroundColor:
+            isActive ? const Color(0x4D7B68EE) : Colors.transparent,
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: isActive ? const Color(0xFF7B68EE) : Colors.white54,
+        ),
       ),
     );
   }
@@ -114,6 +222,9 @@ class LibraryScreen extends StatelessWidget {
         SnackBar(
           content: Text(provider.error!),
           backgroundColor: Colors.orange.shade700,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
         ),
       );
       provider.clearError();

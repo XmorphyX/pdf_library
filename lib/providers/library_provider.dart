@@ -11,15 +11,22 @@ class LibraryProvider extends ChangeNotifier {
   List<Book> _books = [];
   bool _isLoading = false;
   String? _error;
+  String _searchQuery = '';
+  String _sortBy = 'recent'; // 'recent', 'title', 'progress'
+  Set<String> _favorites = {};
 
   LibraryProvider(SharedPreferences prefs)
       : _storage = StorageService(prefs) {
     _loadBooks();
+    _loadFavorites();
   }
 
-  List<Book> get books => List.unmodifiable(_books);
+  List<Book> get books => _getFilteredAndSortedBooks();
   bool get isLoading => _isLoading;
   String? get error => _error;
+  String get searchQuery => _searchQuery;
+  String get sortBy => _sortBy;
+  Set<String> get favorites => Set.unmodifiable(_favorites);
 
   Book? get lastReadBook {
     if (_books.isEmpty) return null;
@@ -31,10 +38,67 @@ class LibraryProvider extends ChangeNotifier {
         (a, b) => a.addedAt.isAfter(b.addedAt) ? a : b);
   }
 
+  List<Book> _getFilteredAndSortedBooks() {
+    List<Book> result = List.from(_books);
+
+    // Apply search filter
+    if (_searchQuery.isNotEmpty) {
+      result = result
+          .where((b) => b.title.toLowerCase().contains(_searchQuery.toLowerCase()))
+          .toList();
+    }
+
+    // Apply sorting
+    switch (_sortBy) {
+      case 'title':
+        result.sort((a, b) => a.title.compareTo(b.title));
+        break;
+      case 'progress':
+        result.sort((a, b) {
+          double progressA = a.totalPages > 0 ? a.lastPage / a.totalPages : 0;
+          double progressB = b.totalPages > 0 ? b.lastPage / b.totalPages : 0;
+          return progressB.compareTo(progressA); // Descending
+        });
+        break;
+      case 'recent':
+      default:
+        result.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+    }
+
+    return result;
+  }
+
   void _loadBooks() {
     _books = _storage.loadBooks();
     notifyListeners();
   }
+
+  void _loadFavorites() {
+    _favorites = _storage.loadFavorites();
+    notifyListeners();
+  }
+
+  void setSearchQuery(String query) {
+    _searchQuery = query;
+    notifyListeners();
+  }
+
+  void setSortBy(String sortType) {
+    _sortBy = sortType;
+    notifyListeners();
+  }
+
+  Future<void> toggleFavorite(String bookId) async {
+    if (_favorites.contains(bookId)) {
+      _favorites.remove(bookId);
+    } else {
+      _favorites.add(bookId);
+    }
+    await _storage.saveFavorites(_favorites);
+    notifyListeners();
+  }
+
+  bool isFavorite(String bookId) => _favorites.contains(bookId);
 
   Future<void> addBook() async {
     _setLoading(true);
@@ -64,7 +128,9 @@ class LibraryProvider extends ChangeNotifier {
     final Book book = _books.firstWhere((b) => b.id == bookId);
     await _pdfService.deleteThumbnail(book.thumbnailPath);
     _books.removeWhere((b) => b.id == bookId);
+    _favorites.remove(bookId);
     await _storage.saveBooks(_books);
+    await _storage.saveFavorites(_favorites);
     notifyListeners();
   }
 
