@@ -123,7 +123,7 @@ class _ContinueReadingCard extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          boxShadow: [
+          boxShadow: const [
             BoxShadow(
               color: Color(0x4D7B68EE),
               blurRadius: 15,
