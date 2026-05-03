@@ -1,0 +1,37 @@
+name: pdf_library
+description: تطبيق مكتبة PDF شخصي
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # عرض PDF وتوليد الصور المصغرة
+  pdfx: ^2.6.0
+
+  # اختيار ملفات PDF من الهاتف
+  file_picker: ^8.0.7
+
+  # حفظ البيانات محلياً (قائمة الكتب + آخر صفحة)
+  shared_preferences: ^2.2.3
+
+  # إدارة الحالة (State Management)
+  provider: ^6.1.2
+
+  # مسارات مجلدات التطبيق
+  path_provider: ^2.1.3
+  path: ^1.9.0
+
+  # توليد معرّفات فريدة لكل كتاب
+  uuid: ^4.4.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
